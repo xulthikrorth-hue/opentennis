@@ -1,0 +1,62 @@
+# Builds a test APK of OpenTennis on GitHub's Linux machines (no PC of your own needed), with the compat
+# renderer (the browser build's limits) switched on. Put this file in your fork at .github/workflows/android-compat-test.yml,
+# then Actions -> android-compat-test -> Run workflow. The APK is attached to the finished run (Artifacts).
+# Untested: written from the repo's tools/apk.sh and ci.yml, so a step may need a small fix on its first run.
+name: android-compat-test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # same pin as the repo's own ci.yml
+
+      - name: Switch the compat renderer on
+        run: |
+          python3 - <<'PY'
+          p = 'crates/hst/src/main.rs'
+          s = open(p).read()
+          old = '''    let dir = app.external_data_path().expect("no external files dir");
+          '''
+          new = old + '''    // Compat renderer, always on in this test build: the browser build's renderer limits (no storage buffers, CPU
+              // batching, uniform skins), the HST_WEBGL2 path graphics::webgl2 reads.
+              // SAFETY: start-up, before log_to_files' thread and the app's own threads
+              unsafe { std::env::set_var("HST_WEBGL2", "1") };
+          '''
+          assert s.count(old) == 1, 'android_main changed: the patch needs updating'
+          open(p, 'w').write(s.replace(old, new))
+          PY
+          git diff --stat
+
+      - name: Tools for the launcher icons
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends librsvg2-bin imagemagick
+          # tools/apk.sh calls ImageMagick 7's `magick`; Ubuntu ships 6, whose `convert` takes the same arguments
+          command -v magick >/dev/null || sudo ln -s "$(command -v convert)" /usr/local/bin/magick
+
+      - name: Rust (the version in rust-toolchain.toml) and the Android target
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-linux-android
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0  # v2.9.3, as in ci.yml
+
+      - name: Android SDK pieces tools/apk.sh needs
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+
+      - name: Build the APK
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          export HST_COMMIT=${GITHUB_SHA::7}
+          tools/apk.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opentennis-compat-apk
+          path: dist/opentennis.apk
