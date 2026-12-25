@@ -63,21 +63,7 @@ jobs:
           p.write_text(txt)
           PY
           mkdir -p "$HOME/.android"
-          set +e
           bash tools/apk.sh
-          rc=$?
-          set -e
-          if [ "$rc" -ne 0 ]; then
-            echo "=== apk.sh exited with $rc; retrying apksigner with --verbose ==="
-            ls -la target/apk/aligned.apk "$HOME/.android/debug.keystore" || true
-            "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --verbose \
-              --ks "$HOME/.android/debug.keystore" \
-              --ks-key-alias androiddebugkey \
-              --ks-pass pass:android \
-              --key-pass pass:android \
-              --out dist/opentennis.apk \
-              target/apk/aligned.apk
-          fi
 
       - name: Upload APK artifact
         if: always()
