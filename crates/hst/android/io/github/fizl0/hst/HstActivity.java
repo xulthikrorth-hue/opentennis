@@ -20,14 +20,14 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 /** The game's NativeActivity (`tools/apk.sh`), plus what the native side can't do on its own (M99): the system's file
- *  picker for the disc image, and a restart once the disc is imported. Called from `crates/hst-base/src/android.rs`. */
+-  picker for the disc image, and a restart once the disc is imported. Called from `crates/hst-base/src/android.rs`. */
 public class HstActivity extends NativeActivity {
     private static final int PICK = 1;
     /** The picked document's file descriptor (the native side owns it), -1 when the picker was cancelled, -2 when
-     *  there's nothing new. */
+-  there's nothing new. */
     private volatile int picked = -2;
     /** B455: Wi-Fi drops multicast an app hasn't asked for, so mDNS (the LAN's lobbies, `net.rs` `watch_lan`) heard
-     *  nothing: held while the game is in front. */
+-  nothing: held while the game is in front. */
     private WifiManager.MulticastLock lan;
     /** M140: the update install's `PackageInstaller` status, -99 until the installer answers. */
     private volatile int installStatus = -99;
@@ -35,7 +35,7 @@ public class HstActivity extends NativeActivity {
     private static final String INSTALLED = "io.github.fizl0.hst.INSTALLED";
 
     /** M106: the window reaches under the camera cutout on every Android, as it must from Android 15 on; the game keeps
-     *  its picture inside the safe area itself (`android.rs` `safe_area`, `widescreen.rs`). */
+-  its picture inside the safe area itself (`android.rs` `safe_area`, `widescreen.rs`). */
     @Override
     protected void onCreate(Bundle state) {
         if (Build.VERSION.SDK_INT >= 28) {
@@ -69,8 +69,8 @@ public class HstActivity extends NativeActivity {
     }
 
     /** B623: the game fills the whole screen, under the status and navigation bars too (before Android 15 the window
-     *  stopped above the navigation bar, while its insets still counted it), and hides them: a swipe from the edge shows
-     *  them for a moment over the game. The safe area the HUD keeps to is then only the camera cutout (`android.rs`). */
+-  stopped above the navigation bar, while its insets still counted it), and hides them: a swipe from the edge shows
+-  them for a moment over the game. The safe area the HUD keeps to is then only the camera cutout (`android.rs`). */
     @SuppressWarnings("deprecation") // the flags are the only way before Android 11 (minSdk 26)
     private void immersive() {
         if (Build.VERSION.SDK_INT >= 30) {
@@ -101,7 +101,7 @@ public class HstActivity extends NativeActivity {
     }
 
     /** M192 (`android.rs` `keep_awake`): the screen stays on during a match, paused or not; the flag only holds
-     *  while the window is in front, so the background still sleeps. */
+-  while the window is in front, so the background still sleeps. */
     public void keepAwake(final boolean on) {
         runOnUiThread(new Runnable() {
             public void run() {
@@ -167,8 +167,8 @@ public class HstActivity extends NativeActivity {
     }
 
     /** M140: the update .apk at `path` (downloaded and checked by `update.rs`) to the system's installer, as a
-     *  `PackageInstaller` session; its answer arrives in `onNewIntent`, read by `installed`. Same signing key, so it
-     *  installs over this app and keeps its files. */
+-  `PackageInstaller` session; its answer arrives in `onNewIntent`, read by `installed`. Same signing key, so it
+-  installs over this app and keeps its files. */
     public void install(final String path) {
         installStatus = -99;
         new Thread(new Runnable() {
@@ -224,7 +224,7 @@ public class HstActivity extends NativeActivity {
     }
 
     /** B874: the system's share sheet for `path`, one of the game's files (Settings → Save Bug Report's zip), as `mime`;
-     *  the app the player picks reads it through `Files`, for this share only. False when the file can't be shared. */
+-  the app the player picks reads it through `Files`, for this share only. False when the file can't be shared. */
     public boolean share(final String path, final String mime) {
         final Uri uri;
         try {
@@ -251,7 +251,7 @@ public class HstActivity extends NativeActivity {
     }
 
     /** F146: the share sheet for several of the game's files at once (Settings → Share Log: this launch's log and the one
-     *  before's), as `mime`, each read through `Files` for this share only. False when one can't be shared. */
+-  before's), as `mime`, each read through `Files` for this share only. False when one can't be shared. */
     public boolean shareAll(final String[] paths, final String mime) {
         final java.util.ArrayList<Uri> uris = new java.util.ArrayList<Uri>();
         try {
@@ -286,5 +286,13 @@ public class HstActivity extends NativeActivity {
     /** A fresh process for the game: the native side's window can only be made once per process. */
     public void restart() {
         startActivity(new Intent(this, Restart.class).putExtra("pid", android.os.Process.myPid()));
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (isFinishing()) {
+            android.os.Process.killProcess(android.os.Process.myPid());
+        }
     }
 }
