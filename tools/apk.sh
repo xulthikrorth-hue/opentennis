@@ -12,9 +12,14 @@ BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
 JAR=$(ls -d "$SDK"/platforms/android-* | sort -V | tail -1)/android.jar
 T=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
 out=target/apk; rm -rf "$out/lib"; mkdir -p dist
-for abi in ${HST_ABIS:-arm64-v8a}; do
-    case $abi in arm64-v8a) t=aarch64-linux-android ;; x86_64) t=x86_64-linux-android ;; *) echo "unknown ABI $abi"; exit 2 ;; esac
-    T_=${t//-/_}; cc=$T/${t}26-clang
+for abi in ${HST_ABIS:-armeabi-v7a}; do
+    case $abi in
+        arm64-v8a) t=aarch64-linux-android; cc=$T/${t}26-clang ;;
+        armeabi-v7a) t=armv7-linux-androideabi; cc=$T/armv7a-linux-androideabi26-clang ;;
+        x86_64) t=x86_64-linux-android; cc=$T/${t}26-clang ;;
+        *) echo "unknown ABI $abi"; exit 2 ;;
+    esac
+    T_=${t//-/_}
     env "CARGO_TARGET_${T_^^}_LINKER=$cc" "CC_$T_=$cc" "CXX_$T_=$cc++" "AR_$T_=$T/llvm-ar" \
         cargo build --release -p hst --example hst --features android,ship --target $t
     mkdir -p "$out/lib/$abi"
@@ -71,6 +76,8 @@ cat >"$out/AndroidManifest.xml" <<'EOF'
     android:versionCode="1" android:versionName="0.1">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
   <uses-feature android:glEsVersion="0x00030000"/>
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+  <uses-feature android:name="android.software.leanback" android:required="false"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <!-- B455: mDNS (LAN lobbies) needs Wi-Fi multicast (HstActivity's MulticastLock) -->
   <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
@@ -87,7 +94,11 @@ cat >"$out/AndroidManifest.xml" <<'EOF'
         android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboardHidden|keyboard|navigation|uiMode|fontScale|colorMode|touchscreen|layoutDirection"
         android:resizeableActivity="true">
       <meta-data android:name="android.app.lib_name" android:value="hst"/>
-      <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+      <intent-filter>
+  <action android:name="android.intent.action.MAIN"/>
+  <category android:name="android.intent.category.LAUNCHER"/>
+  <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+</intent-filter>
     </activity>
     <activity android:name="io.github.fizl0.hst.Restart" android:process=":restart" android:exported="false"
         android:theme="@android:style/Theme.NoDisplay"/>
