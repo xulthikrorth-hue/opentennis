@@ -33,6 +33,15 @@ jobs:
       - name: Cache Rust builds
         uses: Swatinem/rust-cache@v2
 
+      - name: Pre-fetch rustls-platform-verifier AAR & Kotlin stdlib
+        run: |
+          mkdir -p "$HOME/.cache/opentennis-apk"
+          curl -sfL -o "$HOME/.cache/opentennis-apk/rustls-platform-verifier-0.2.0.aar" \
+            https://github.com/rustls/rustls-platform-verifier/raw/maven-archive/android-release-support/maven/org/rustls/rustls-platform-verifier/0.2.0/rustls-platform-verifier-0.2.0.aar
+          curl -sfL -o "$HOME/.cache/opentennis-apk/kotlin-stdlib-2.2.10.jar" \
+            https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/2.2.10/kotlin-stdlib-2.2.10.jar
+          ls -lh "$HOME/.cache/opentennis-apk/"
+
       - name: Build 32-bit APK
         env:
           HST_ABIS: armeabi-v7a
