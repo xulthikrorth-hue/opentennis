@@ -48,7 +48,15 @@ jobs:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
         run: |
           sed -i 's/set -euo pipefail/set -exuo pipefail/' tools/apk.sh
-          bash tools/apk.sh
+          sed -i 's|BT=\$(ls -d "\$SDK"/build-tools/\* | sort -V | tail -1)|BT="$SDK/build-tools/36.0.0"|' tools/apk.sh
+          sed -i 's|JAR=\$(ls -d "\$SDK"/platforms/android-\* | sort -V | tail -1)/android.jar|JAR="$SDK/platforms/android-36/android.jar"|' tools/apk.sh
+          bash tools/apk.sh || {
+            echo "--- debug keystore check ---"
+            ls -la "$HOME/.android/debug.keystore" target/apk/aligned.apk || true
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --verbose \
+              --ks "$HOME/.android/debug.keystore" --ks-pass pass:android \
+              --out dist/opentennis.apk target/apk/aligned.apk
+          }
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
